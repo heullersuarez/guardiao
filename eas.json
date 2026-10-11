@@ -1,0 +1,13 @@
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "291863341103-uo6k1o8a5ob4qpb7dk8bqau22nh4mpep.apps.googleusercontent.com"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}
