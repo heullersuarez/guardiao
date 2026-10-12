@@ -14,17 +14,25 @@ let sessionToken: string | null = null;
 
 const sessionStorageKey = 'guardiao-session-token';
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 export async function setSessionToken(token: string | null): Promise<void> {
-  sessionToken = token;
   if (Platform.OS === 'web') {
     if (typeof localStorage !== 'undefined') {
       if (token) localStorage.setItem(sessionStorageKey, token);
       else localStorage.removeItem(sessionStorageKey);
     }
+    sessionToken = token;
     return;
   }
   if (token) await SecureStore.setItemAsync(sessionStorageKey, token);
   else await SecureStore.deleteItemAsync(sessionStorageKey);
+  sessionToken = token;
 }
 
 export async function restoreSessionToken(): Promise<string | null> {
@@ -65,7 +73,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { error?: string } | null;
-    throw new Error(payload?.error || `A API respondeu com erro (${response.status}).`);
+    throw new ApiError(payload?.error || `A API respondeu com erro (${response.status}).`, response.status);
   }
 
   return response.json() as Promise<T>;

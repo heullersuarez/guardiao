@@ -1,16 +1,20 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 2200;
+const SPLASH_DURATION = 3500;
+// Keep the custom splash from replaying if the router remounts the overlay.
+let hasStartedSplashAnimation = false;
 
 export function AnimatedSplashOverlay() {
   const [animate, setAnimate] = useState(false);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(() => !hasStartedSplashAnimation);
+  const hasHandledLayout = useRef(false);
 
   if (!visible) return null;
 
@@ -24,7 +28,7 @@ export function AnimatedSplashOverlay() {
     },
     70: {
       opacity: 0,
-      easing: Easing.elastic(0.7),
+      easing: Easing.out(Easing.quad),
     },
     100: {
       opacity: 0,
@@ -37,7 +41,7 @@ export function AnimatedSplashOverlay() {
 
   return animate ? (
     <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
+      entering={splashKeyframe.duration(SPLASH_DURATION).withCallback((finished) => {
         'worklet';
         if (finished) {
           scheduleOnRN(setVisible, false);
@@ -49,6 +53,13 @@ export function AnimatedSplashOverlay() {
   ) : (
     <View
       onLayout={() => {
+        if (hasHandledLayout.current) return;
+        hasHandledLayout.current = true;
+        if (hasStartedSplashAnimation) {
+          setVisible(false);
+          return;
+        }
+        hasStartedSplashAnimation = true;
         SplashScreen.hideAsync().finally(() => {
           setAnimate(true);
         });

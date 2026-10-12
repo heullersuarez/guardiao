@@ -4,7 +4,8 @@ import { makeRedirectUri, ResponseType } from 'expo-auth-session';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 import Svg, { Path } from 'react-native-svg';
-import { authRequest, restoreSessionToken, setSessionToken } from './case-storage';
+import { useToast } from '@/components/toast';
+import { ApiError, authRequest, restoreSessionToken, setSessionToken } from './case-storage';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -30,6 +31,7 @@ const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 const googleConfigured = Platform.OS === 'android' ? Boolean(googleAndroidClientId) : Platform.OS === 'ios' ? Boolean(googleIosClientId) : Boolean(googleWebClientId);
 
 export function AuthGate({ children }: { children: ReactNode }) {
+  const { showToast } = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<AuthMode>('login');
@@ -38,8 +40,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [password, setPassword] = useState('');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
   const [registrationAttempted, setRegistrationAttempted] = useState(false);
+  const [loginErrors, setLoginErrors] = useState({ email: false, password: false });
   const [request, response, promptAsync] = Google.useAuthRequest({
     webClientId: googleWebClientId || 'not-configured.apps.googleusercontent.com',
     androidClientId: googleAndroidClientId || googleWebClientId || 'not-configured.apps.googleusercontent.com',
@@ -71,7 +73,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (!url) return;
       try {
         const resetToken = new URL(url).searchParams.get('reset_token');
-        if (resetToken) { setToken(resetToken); setMode('reset'); setMessage(''); }
+        if (resetToken) { setToken(resetToken); setMode('reset'); }
       } catch { /* Ignore links without a valid URL. */ }
     };
     if (Platform.OS === 'web' && typeof window !== 'undefined') applyResetLink(window.location.href);
@@ -82,52 +84,82 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const idToken = response?.type === 'success' ? response.authentication?.idToken || response.params.id_token : undefined;
-    if (!idToken) return;
+    if (response?.type === 'error') {
+      showToast({ type: 'error', title: 'Falha no login com Google', message: response.error?.message || 'Não foi possível concluir a autenticação.' });
+      return;
+    }
+    if (!idToken) {
+      if (response?.type === 'success') setTimeout(() => setBusy(false), 0);
+      return;
+    }
     authRequest<{ token: string; user: User }>('/api/auth/google', { idToken })
-      .then(async (session) => { await setSessionToken(session.token); setUser(session.user); })
-      .catch((error) => setMessage(error instanceof Error ? error.message : 'Não foi possível entrar com Google.'))
+      .then(async (session) => {
+        await setSessionToken(session.token);
+        setUser(session.user);
+        showToast({ type: 'success', title: 'Login realizado', message: `Bem-vindo, ${session.user.name.split(' ')[0]}!` });
+      })
+      .catch((error) => showToast({ type: 'error', title: 'Falha no login com Google', message: error instanceof Error ? error.message : 'Não foi possível entrar com Google.' }))
       .finally(() => setBusy(false));
-  }, [response]);
+  }, [response, showToast]);
 
   const signOut = useCallback(async () => {
-    await setSessionToken(null);
-    setUser(null);
-    setPassword('');
-    setMode('login');
-  }, []);
+    try {
+      await setSessionToken(null);
+      setUser(null);
+      setPassword('');
+      setMode('login');
+      showToast({ type: 'success', title: 'Sessão encerrada' });
+    } catch (error) {
+      showToast({ type: 'error', title: 'Não foi possível sair', message: error instanceof Error ? error.message : 'Tente novamente.' });
+    }
+  }, [showToast]);
   const context = useMemo(() => user ? { user, signOut } : null, [user, signOut]);
 
   async function submit() {
-    setMessage('');
+    if (mode === 'login') setLoginErrors({ email: false, password: false });
     const normalizedName = name.trim().replace(/\s+/g, ' ');
     const normalizedEmail = email.trim();
+    if (mode !== 'reset' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      showToast({ type: 'warning', title: 'Confira seu e-mail', message: 'Informe um endereço de e-mail válido.' });
+      return;
+    }
+    if (mode === 'login' && !password) {
+      showToast({ type: 'warning', title: 'Informe sua senha' });
+      setLoginErrors({ email: false, password: true });
+      return;
+    }
     if (mode === 'register') {
       setRegistrationAttempted(true);
       const errors = getRegistrationErrors(name, email, password);
       if (errors.name) {
-        setMessage('Informe seu nome completo com pelo menos dois nomes.');
+        showToast({ type: 'warning', title: 'Confira seu nome', message: 'Informe seu nome completo com pelo menos dois nomes.' });
         return;
       }
       if (errors.email) {
-        setMessage('Informe um e-mail válido.');
+        showToast({ type: 'warning', title: 'Confira seu e-mail', message: 'Informe um endereço de e-mail válido.' });
         return;
       }
       if (errors.password) {
-        setMessage('A senha deve ter pelo menos 8 caracteres.');
+        showToast({ type: 'warning', title: 'Confira sua senha', message: 'A senha deve ter pelo menos 8 caracteres.' });
         return;
       }
+    }
+    if (mode === 'reset' && (!token.trim() || password.length < 8)) {
+      showToast({ type: 'warning', title: 'Confira os dados', message: 'Informe um link válido e uma senha com pelo menos 8 caracteres.' });
+      return;
     }
 
     setBusy(true);
     try {
       if (mode === 'forgot') {
-        const result = await authRequest<{ message: string }>('/api/auth/forgot-password', { email: normalizedEmail });
-        setMessage(result.message);
+        await authRequest<{ message: string }>('/api/auth/forgot-password', { email: normalizedEmail });
+        showToast({ type: 'success', title: 'Solicitação enviada', message: 'Se houver uma conta com esse e-mail, enviaremos as instruções.' });
         return;
       }
       if (mode === 'reset') {
-        const result = await authRequest<{ message: string }>('/api/auth/reset-password', { token, password });
-        setMessage(result.message); setMode('login'); setPassword('');
+        await authRequest<{ message: string }>('/api/auth/reset-password', { token, password });
+        showToast({ type: 'success', title: 'Senha alterada', message: 'Entre com sua nova senha.' });
+        setMode('login'); setPassword('');
         return;
       }
       const path = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
@@ -136,10 +168,30 @@ export function AuthGate({ children }: { children: ReactNode }) {
         email: normalizedEmail,
         password,
       });
-      await setSessionToken(result.token); setUser(result.user);
+      await setSessionToken(result.token);
+      setUser(result.user);
+      showToast({ type: 'success', title: mode === 'register' ? 'Conta criada' : 'Login realizado', message: `Bem-vindo, ${result.user.name.split(' ')[0]}!` });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir a solicitação.');
+      showToast({ type: 'error', title: mode === 'login' ? 'Falha no login' : mode === 'register' ? 'Falha ao criar conta' : mode === 'forgot' ? 'Falha ao solicitar recuperação' : 'Falha ao redefinir senha', message: error instanceof Error ? error.message : 'Não foi possível concluir a solicitação.' });
+      if (mode === 'login' && error instanceof ApiError) {
+        if (error.status === 404) setLoginErrors({ email: true, password: false });
+        if (error.status === 401) setLoginErrors({ email: false, password: true });
+      }
     } finally { setBusy(false); }
+  }
+
+  async function startGoogleLogin() {
+    if (!googleConfigured || !request || busy) return;
+    setBusy(true);
+    try {
+      const result = await promptAsync();
+      if (result.type !== 'success') {
+        setBusy(false);
+      }
+    } catch (error) {
+      showToast({ type: 'error', title: 'Falha no login com Google', message: error instanceof Error ? error.message : 'Não foi possível abrir o login.' });
+      setBusy(false);
+    }
   }
 
   if (loading) return <View style={styles.loading}><ActivityIndicator color="#557D63" /></View>;
@@ -154,20 +206,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <View style={styles.card}>
         <View style={styles.formContent}>
         <Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text>
-        {mode === 'register' && <Field label="Nome completo" value={name} onChangeText={(value) => { setName(value); setMessage(''); }} error={registrationAttempted && firstRegistrationError === 'name'} autoCapitalize="words"/>}
-        {mode !== 'reset' && <Field label="E-mail" value={email} onChangeText={(value) => { setEmail(value); setMessage(''); }} error={registrationAttempted && firstRegistrationError === 'email'} keyboardType="email-address" autoCapitalize="none"/>}
+        {(mode === 'login' || mode === 'register') && <>
+          <Pressable disabled={!request || busy || !googleConfigured} style={[styles.google, !googleConfigured && styles.disabled]} onPress={startGoogleLogin}><View style={styles.googleContent}><GoogleMark/><Text style={styles.googleText}>{googleConfigured ? 'Continuar com Google' : 'Google · configure os client IDs'}</Text></View></Pressable>
+          <View style={styles.divider}><View style={styles.line}/><Text style={styles.or}>ou</Text><View style={styles.line}/></View>
+        </>}
+        {mode === 'register' && <Field label="Nome completo" value={name} onChangeText={setName} error={registrationAttempted && firstRegistrationError === 'name'} autoCapitalize="words"/>}
+        {mode !== 'reset' && <Field label="E-mail" value={email} onChangeText={(value) => { setEmail(value); setLoginErrors((current) => ({ ...current, email: false })); }} error={(mode === 'login' && loginErrors.email) || (registrationAttempted && firstRegistrationError === 'email')} keyboardType="email-address" autoCapitalize="none"/>}
         {mode === 'reset' && <Field label="Código do link de recuperação" value={token} onChangeText={setToken} autoCapitalize="none"/>}
-        {(mode === 'login' || mode === 'register' || mode === 'reset') && <Field label="Senha" value={password} onChangeText={(value) => { setPassword(value); setMessage(''); }} error={mode === 'register' && registrationAttempted && firstRegistrationError === 'password'} secureTextEntry/>}
-        {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
+        {(mode === 'login' || mode === 'register' || mode === 'reset') && <Field label="Senha" value={password} onChangeText={(value) => { setPassword(value); setLoginErrors((current) => ({ ...current, password: false })); }} error={(mode === 'login' && loginErrors.password) || (mode === 'register' && registrationAttempted && firstRegistrationError === 'password')} secureTextEntry/>}
         <Pressable disabled={busy} style={[styles.primary, busy && styles.disabled]} onPress={submit}>
           {busy ? <ActivityIndicator color="#FFF"/> : <Text style={styles.primaryText}>{mode === 'register' ? 'Criar conta' : mode === 'forgot' ? 'Enviar link' : mode === 'reset' ? 'Salvar nova senha' : 'Entrar'}</Text>}
         </Pressable>
-        {mode === 'login' && <Pressable style={styles.linkButton} onPress={() => { setMessage(''); setMode('forgot'); }}><Text style={styles.link}>Esqueci minha senha</Text></Pressable>}
-        {(mode === 'login' || mode === 'register') && <>
-          <View style={styles.divider}><View style={styles.line}/><Text style={styles.or}>ou</Text><View style={styles.line}/></View>
-          <Pressable disabled={!request || busy || !googleConfigured} style={[styles.google, !googleConfigured && styles.disabled]} onPress={() => googleConfigured && promptAsync()}><View style={styles.googleContent}><GoogleMark/><Text style={styles.googleText}>{googleConfigured ? 'Continuar com Google' : 'Google · configure os client IDs'}</Text></View></Pressable>
-        </>}
-        <View style={styles.footerRow}><Text style={styles.footerText}>{mode === 'login' ? 'Ainda não tem conta?' : mode === 'register' ? 'Já tem uma conta?' : 'Lembrou a senha?'}</Text><Pressable onPress={() => { setMessage(''); setRegistrationAttempted(false); setMode(mode === 'register' || mode === 'forgot' || mode === 'reset' ? 'login' : 'register'); }}><Text style={styles.link}> {mode === 'login' ? 'Cadastre-se' : 'Entrar'}</Text></Pressable></View>
+        <View style={styles.footerRow}><Text style={styles.footerText}>{mode === 'login' ? 'Ainda não tem conta?' : mode === 'register' ? 'Já tem uma conta?' : 'Lembrou a senha?'}</Text><Pressable onPress={() => { setRegistrationAttempted(false); setMode(mode === 'register' || mode === 'forgot' || mode === 'reset' ? 'login' : 'register'); }}><Text style={styles.link}> {mode === 'login' ? 'Cadastre-se' : 'Entrar'}</Text></Pressable></View>
         </View>
       </View>
     </ScrollView>
