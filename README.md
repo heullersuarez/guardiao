@@ -10,7 +10,7 @@ The platform helps professionals organise their financial operations, monitor ou
 
 <!-- Add your actual application screenshots to docs/images/ -->
 
-![Guardião Dashboard](./docs/images/dashboard.png)
+![Guardião Dashboard](./assets/images/Screenshot_20261212_170148_Chrome.jpg)
 
 *Financial dashboard displaying expected revenue, received payments, overdue instalments and upcoming payments.*
 
