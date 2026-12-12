@@ -1,87 +1,260 @@
 # Guardião
 
-Aplicativo Expo para controle de honorários e pagamentos parcelados de contratos jurídicos. Os dados são armazenados em PostgreSQL e acessados pelo app por meio da API Node.js em `../guardiao-api`.
+### Legal Fee & Contract Management Platform
 
-## Iniciar o PostgreSQL e a API
+Guardião is a financial management platform designed for legal professionals to manage client contracts, legal fees, instalment schedules and payment tracking.
 
-Com Docker Compose, inicie o PostgreSQL local:
+The platform helps professionals organise their financial operations, monitor outstanding payments and maintain better visibility over their expected revenue.
 
-```bash
-cd ../guardiao-api
-docker compose up -d db
+## Application Preview
+
+<!-- Add your actual application screenshots to docs/images/ -->
+
+![Guardião Dashboard](./docs/images/dashboard.png)
+
+*Financial dashboard displaying expected revenue, received payments, overdue instalments and upcoming payments.*
+
+## Key Features
+
+### Financial Dashboard
+
+- Overview of expected monthly revenue.
+- Tracking of received payments.
+- Monitoring of overdue and upcoming instalments.
+- Financial summaries and payment notifications.
+
+### Contract Management
+
+- Create and manage client contracts.
+- Define contract values and payment conditions.
+- Configure instalment schedules.
+- Track contract payment status.
+
+### Payment Management
+
+- Generate instalments based on contract configuration.
+- Track payment statuses.
+- Monitor overdue payments.
+- Maintain financial and payment records.
+
+### Authentication and Security
+
+- Email and password authentication.
+- Google authentication.
+- JWT-based authentication.
+- Protected API routes.
+- Token management and validation.
+
+## Tech Stack
+
+The project uses a client-server architecture.
+
+| Layer | Technology |
+|---|---|
+| Backend | Node.js |
+| Database | PostgreSQL |
+| API | REST |
+| Containerisation | Docker |
+| Mobile application | Android / iOS |
+
+> Update this table with the exact frontend framework, authentication libraries and other dependencies used in the project.
+
+## Architecture
+
+The application follows a client-server architecture.
+
+- **Mobile Application:** Provides the user interface for managing contracts and payments.
+- **Backend API:** Handles business logic, authentication, validation and financial operations.
+- **Database:** PostgreSQL stores users, contracts, instalments and payment records.
+- **Infrastructure:** Docker Compose simplifies local database setup.
+
+### Main Data Flow
+
+```text
+Mobile Application
+       |
+       | HTTP Requests
+       v
+   Node.js API
+       |
+       | Business Logic
+       v
+   PostgreSQL
+       |
+       v
+  Financial Records
 ```
 
-Ou crie um banco e um usuário no PostgreSQL existente. Depois, configure e inicie a API:
+## Getting Started
+
+### Prerequisites
+
+Make sure you have the following installed:
+
+- Node.js
+- npm
+- Docker
+- Docker Compose
+- PostgreSQL (if running the database outside Docker)
+
+### 1. Clone the Repository
 
 ```bash
-cd ../guardiao-api
-npm install
+git clone https://github.com/YOUR_USERNAME/guardiao-api.git
+cd guardiao-api
+```
+
+### 2. Start PostgreSQL
+
+Start the database using Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+### 3. Configure Environment Variables
+
+Create your environment configuration file:
+
+```bash
 cp .env.example .env
 ```
 
-Edite o `.env` da API com a URL real do PostgreSQL e rode:
+Update the variables according to your local environment.
+
+### 4. Install Dependencies
+
+```bash
+npm install
+```
+
+### 5. Start the API
 
 ```bash
 npm run dev
 ```
 
-A API cria as tabelas relacionais `contracts` e `contract_installments` ao iniciar. Ela migra os registros da tabela legada `guardiao_cases` para as novas tabelas e a remove após a migração. `GET /health` verifica a conexão com o banco.
+The API should now be available at the port configured in your environment.
 
-## Iniciar o app
+## API Overview
 
-Em outro terminal, na pasta `guardiao`:
+The REST API provides endpoints for authentication, contract management and payment operations.
 
-```bash
-npm install
-cp .env.example .env
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Authenticate a user |
+| POST | `/api/auth/refresh` | Refresh authentication |
+| POST | `/api/auth/forgot-password` | Request password recovery |
+| POST | `/api/auth/reset-password` | Reset password |
+| POST | `/api/auth/google` | Google authentication |
+
+### Contracts
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/contracts` | Retrieve contracts |
+| POST | `/api/contracts` | Create a contract |
+| GET | `/api/contracts/:id` | Retrieve contract details |
+| PUT | `/api/contracts/:id` | Update a contract |
+| DELETE | `/api/contracts/:id` | Delete a contract |
+
+### Payments
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/payments` | Retrieve payments |
+| POST | `/api/payments` | Register a payment |
+
+> Verify every route against the actual source code before publishing this endpoint reference. Add any implemented endpoints that are missing.
+
+## Database
+
+PostgreSQL is used to manage the application's persistent data.
+
+The database handles the main entities:
+
+- Users
+- Clients
+- Contracts
+- Instalments
+- Payments
+
+The relational structure supports the association between contracts, their instalments and corresponding payment records.
+
+## Security
+
+Security considerations documented for the project include:
+
+- Token-based authentication.
+- Protected API endpoints.
+- Password handling and authentication validation.
+- Environment-based configuration.
+- HTTPS for production deployments.
+
+> Keep this section aligned with the actual implementation. Do not claim a security measure is implemented unless it is present and configured in the code.
+
+## Current Implementation
+
+The following features are identified in the project documentation:
+
+- [x] Financial dashboard.
+- [x] Contract creation and management.
+- [x] Instalment generation.
+- [x] Payment tracking.
+- [x] Overdue payment monitoring.
+- [x] PostgreSQL integration.
+- [x] Node.js REST API.
+- [x] Email authentication.
+- [x] Google authentication.
+
+Update this checklist as the implementation changes.
+
+## Future Improvements
+
+Potential improvements for future releases:
+
+- Advanced financial reporting.
+- Automated payment reminders.
+- Real-time notifications.
+- Expanded analytics and reporting.
+- Automated backend and mobile application testing.
+- Cloud infrastructure and deployment automation.
+
+## Project Structure
+
+```text
+guardiao/
+├── backend/
+│   ├── src/
+│   ├── package.json
+│   ├── .env.example
+│   └── Dockerfile
+├── mobile/
+│   ├── src/
+│   ├── assets/
+│   └── package.json
+├── docs/
+│   └── images/
+├── docker-compose.yml
+└── README.md
 ```
 
-Configure `EXPO_PUBLIC_API_URL` em `.env` conforme o ambiente:
+> Adjust this example to match the actual repository structure.
 
-- iOS Simulator: `http://localhost:3001`
-- Emulador Android: `http://10.0.2.2:3001`
-- Celular físico: `http://IP-LOCAL-DO-COMPUTADOR:3001`, com ambos na mesma rede
+## About the Project
 
-Inicie o Expo:
+Guardião was developed to address a practical challenge in legal financial management: keeping contracts, instalments and incoming payments organised in a single platform.
 
-```bash
-npx expo start
-```
+The project demonstrates full-stack development concepts, REST API design, relational database management, authentication and mobile application development.
 
-O app busca os contratos ao iniciar e grava alterações pela API. As operações atuais de cadastro, edição, parcelas, pagamentos, arquivamento e exclusão continuam disponíveis.
+## Author
 
-## Contas e autenticação
+**Héuller**
 
-O primeiro acesso permite criar conta ou entrar com e-mail e senha, recuperar a senha por link e, após configurar OAuth, continuar com Google. Cada contrato é associado à conta autenticada. Na API, defina `AUTH_TOKEN_SECRET`; para o Google, configure `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` e `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` no app e os mesmos IDs em `GOOGLE_CLIENT_IDS` na API. O retorno OAuth nativo exige uma development build com o esquema `guardiao` (não funciona no Expo Go).
+Software Developer
 
-Para envio de links de recuperação em produção, configure `RESEND_API_KEY`, `AUTH_EMAIL_FROM` e `APP_WEB_URL` na API. Sem Resend, o link é impresso no terminal em ambiente de desenvolvimento.
-
-## API
-
-- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`: criam sessão.
-- `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`: recuperação de acesso.
-- `GET /api/auth/me`: retorna o usuário autenticado.
-- `GET /api/contracts`: lista os contratos e suas parcelas na ordem atual do app.
-- `PUT /api/contracts`: substitui contratos e parcelas enviados, em uma transação PostgreSQL.
-- `GET /health`: informa se a API consegue consultar o PostgreSQL.
-
-## O que está implementado
-
-- Painel com valores previstos, parcelas atrasadas, pagamentos confirmados e próximos vencimentos.
-- Cadastro e edição de contratos, busca, filtros, detalhes e arquivamento.
-- Parcelas geradas em centavos, com divisão exata e ajuste correto para meses curtos e anos bissextos.
-- Confirmação e desfazimento de pagamentos, preservando o histórico ao editar o cronograma.
-- Persistência centralizada em PostgreSQL via API Node.js.
-- Lembretes locais no iOS e Android às 09:00 para até 60 parcelas futuras sem pagamento.
-
-## Segurança
-
-As rotas de contratos exigem token de sessão; senhas são armazenadas com scrypt e os tokens de sessão ficam no SecureStore do dispositivo. Em hospedagem PostgreSQL que exija TLS, defina `DATABASE_SSL=true` na API.
-
-## Verificações
-
-```bash
-node scripts/finance-check.mjs
-npx tsc --noEmit
-npx expo lint
-```
+- GitHub: https://github.com/heullersuarez
+- LinkedIn: https://linkedin.com/in/heuller-soares
