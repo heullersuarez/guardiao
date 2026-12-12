@@ -250,6 +250,10 @@ Guardião was developed to address a practical challenge in legal financial mana
 
 The project demonstrates full-stack development concepts, REST API design, relational database management, authentication and mobile application development.
 
+## Related Repositories
+
+- **Backend API:** [Guardião API](https://github.com/heullersuarez/guardiao-api) — REST API responsible for authentication, contract management, instalments and financial operations.
+
 ## Author
 
 **Héuller**
